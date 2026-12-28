@@ -10,13 +10,79 @@ window.Vaahan = (function () {
     });
   }
 
+  function parseUtcDate(value) {
+    if (!value) return null;
+    var m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return null;
+    return new Date(Date.UTC(
+      parseInt(m[1], 10),
+      parseInt(m[2], 10) - 1,
+      parseInt(m[3], 10),
+      parseInt(m[4], 10),
+      parseInt(m[5], 10),
+      parseInt(m[6] || '0', 10)
+    ));
+  }
+
   function formatDate(value) {
     if (!value) return '-';
-    var m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?/);
-    if (!m) return esc(value);
+    var str = String(value).trim();
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var d = m[3] + '-' + (months[parseInt(m[2], 10) - 1] || m[2]) + '-' + m[1];
-    return m[4] ? (d + ' ' + m[4] + ':' + m[5]) : d;
+
+    // Pure date (YYYY-MM-DD) -> 28-Dec-2026 (no timezone shift)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      var p = str.split('-');
+      return p[2] + '-' + (months[parseInt(p[1], 10) - 1] || p[1]) + '-' + p[0];
+    }
+
+    var utcDate = parseUtcDate(str);
+    if (!utcDate) return esc(str);
+
+    // Convert UTC -> Asia/Kolkata (+05:30) and format 28-Dec-2026 12:05 PM
+    var ist = new Date(utcDate.getTime() + (330 * 60000));
+    var dd = String(ist.getUTCDate()).padStart(2, '0');
+    var mmm = months[ist.getUTCMonth()];
+    var yyyy = ist.getUTCFullYear();
+    var h24 = ist.getUTCHours();
+    var ampm = h24 >= 12 ? 'PM' : 'AM';
+    var h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    var hh = String(h12).padStart(2, '0');
+    var min = String(ist.getUTCMinutes()).padStart(2, '0');
+    return dd + '-' + mmm + '-' + yyyy + ' ' + hh + ':' + min + ' ' + ampm;
+  }
+
+  function istToUtc(value) {
+    if (!value) return '';
+    var m = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return value;
+    var istAsUtc = Date.UTC(
+      parseInt(m[1], 10),
+      parseInt(m[2], 10) - 1,
+      parseInt(m[3], 10),
+      parseInt(m[4], 10),
+      parseInt(m[5], 10),
+      parseInt(m[6] || '0', 10)
+    );
+    var utc = new Date(istAsUtc - (330 * 60000));
+    return utc.getUTCFullYear() + '-' +
+      String(utc.getUTCMonth() + 1).padStart(2, '0') + '-' +
+      String(utc.getUTCDate()).padStart(2, '0') + ' ' +
+      String(utc.getUTCHours()).padStart(2, '0') + ':' +
+      String(utc.getUTCMinutes()).padStart(2, '0') + ':' +
+      String(utc.getUTCSeconds()).padStart(2, '0');
+  }
+
+  function utcToIstForInput(value) {
+    var utcDate = parseUtcDate(value);
+    if (!utcDate) return '';
+    var ist = new Date(utcDate.getTime() + (330 * 60000));
+    return ist.getUTCFullYear() + '-' +
+      String(ist.getUTCMonth() + 1).padStart(2, '0') + '-' +
+      String(ist.getUTCDate()).padStart(2, '0') + ' ' +
+      String(ist.getUTCHours()).padStart(2, '0') + ':' +
+      String(ist.getUTCMinutes()).padStart(2, '0') + ':' +
+      String(ist.getUTCSeconds()).padStart(2, '0');
   }
 
   function pill(status) {
@@ -119,6 +185,8 @@ window.Vaahan = (function () {
   return {
     esc: esc,
     formatDate: formatDate,
+    istToUtc: istToUtc,
+    utcToIstForInput: utcToIstForInput,
     pill: pill,
     toast: toast,
     confirmAction: confirmAction,

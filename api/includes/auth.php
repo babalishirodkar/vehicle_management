@@ -57,6 +57,56 @@ function auth_load_user($id)
     $user_row['organization_id'] = $user_row['organization_id'] !== null ? (int)$user_row['organization_id'] : null;
     $user_row['role_id'] = (int)$user_row['role_id'];
     $user_row['permissions'] = array_column($permission_rows, 'code');
+    $user_row['module_permissions'] = array();
+
+    if ($user_row['organization_id'] !== null && $user_row['role'] !== 'saas_admin') {
+        $matrix_rows = db_fetch_all(
+            'SELECT m.module_code, p.can_view, p.can_create, p.can_edit, p.can_delete, p.can_approve
+             FROM agency_role_permissions p
+             JOIN modules m ON m.id = p.module_id
+             WHERE p.organization_id = ? AND p.role_id = ? AND m.status = 1',
+            'ii',
+            array($user_row['organization_id'], $user_row['role_id'])
+        );
+        if (count($matrix_rows) > 0) {
+            $derived = array();
+            foreach ($matrix_rows as $mr) {
+                $mc = $mr['module_code'];
+                $v = (bool)$mr['can_view'];
+                $c = (bool)$mr['can_create'];
+                $e = (bool)$mr['can_edit'];
+                $d = (bool)$mr['can_delete'];
+                $a = (bool)$mr['can_approve'];
+                $user_row['module_permissions'][$mc] = array(
+                    'view' => $v, 'create' => $c, 'edit' => $e, 'delete' => $d, 'approve' => $a,
+                );
+                $manage = $c || $e || $d || $a;
+                if ($mc === 'bookings') {
+                    if ($v) $derived[] = 'bookings.view';
+                    if ($manage) $derived[] = 'bookings.manage';
+                } elseif ($mc === 'assignments') {
+                    if ($v) $derived[] = 'availability.view';
+                    if ($manage) { $derived[] = 'availability.manage'; $derived[] = 'assignments.manage'; }
+                } elseif ($mc === 'trips' || $mc === 'tracking') {
+                    if ($v) $derived[] = 'trips.view';
+                    if ($manage) $derived[] = 'trips.manage';
+                } elseif (in_array($mc, array('customers', 'drivers', 'vehicles'), true)) {
+                    if ($v) $derived[] = 'masters.view';
+                    if ($manage) $derived[] = 'masters.manage';
+                    if ($mc === 'drivers' && $a) { $derived[] = 'availability.manage'; }
+                } elseif ($mc === 'users' && ($v || $manage)) {
+                    $derived[] = 'users.manage';
+                } elseif ($mc === 'settings') {
+                    if ($v) $derived[] = 'masters.view';
+                    if ($manage) $derived[] = 'settings.manage';
+                } elseif ($mc === 'reports' || $mc === 'dashboard') {
+                    if ($v) $derived[] = 'bookings.view';
+                }
+            }
+            $user_row['permissions'] = array_values(array_unique($derived));
+        }
+    }
+
     unset($user_row['org_status'], $user_row['org_deleted_at']);
     return $user_row;
 }

@@ -8,14 +8,6 @@ include __DIR__ . '/../../includes/sidebar.php';
 include __DIR__ . '/../../includes/topbar.php';
 ?>
 <div class="stack">
-  <section class="hero">
-    <div>
-      <div class="eyebrow" style="color:#a7f3d0">INFIPRE SAAS CONTROL</div>
-      <h1>Vaahan Platform Overview</h1>
-      <p>Monitor agencies, active licenses, upcoming renewals, and platform-wide fleet usage.</p>
-    </div>
-  </section>
-
   <section class="cols4" id="kpiGrid">
     <div class="card kpi"><span class="eyebrow">Total Agencies</span><strong id="kpiTotalOrgs">-</strong><span class="tiny">Registered agencies</span></div>
     <div class="card kpi"><span class="eyebrow">Active Licenses</span><strong id="kpiActiveOrgs">-</strong><span class="tiny">Currently active</span></div>

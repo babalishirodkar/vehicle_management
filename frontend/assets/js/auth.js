@@ -100,6 +100,17 @@ window.VaahanAuth = (function () {
     location.href = baseUrl + 'login.php';
   }
 
+  function can(moduleCode, action) {
+    var user = getUser();
+    if (!user) return false;
+    if (user.role === 'saas_admin') return true;
+    var mp = user.module_permissions || {};
+    if (!mp || Object.keys(mp).length === 0) return true; // fallback if matrix not seeded
+    var mod = mp[moduleCode];
+    if (!mod) return false;
+    return !!mod[action || 'view'];
+  }
+
   guardPage();
 
   return {
@@ -109,6 +120,7 @@ window.VaahanAuth = (function () {
     saveSession: saveSession,
     clearSession: clearSession,
     getHomeUrl: getHomeUrl,
+    can: can,
     logout: logout
   };
 })();

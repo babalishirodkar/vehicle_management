@@ -106,6 +106,15 @@ function org_seed_defaults($organization_id, $company_name = '')
     foreach (array('Customer Cancelled', 'Plan Changed', 'Vehicle Breakdown', 'Driver Unavailable', 'Duplicate Booking', 'Other') as $name) {
         db_execute('INSERT IGNORE INTO cancellation_reasons (organization_id, name) VALUES (?, ?)', 'is', array($org_id, $name));
     }
+    db_execute(
+        "INSERT IGNORE INTO agency_role_permissions
+           (organization_id, role_id, module_id, can_view, can_create, can_edit, can_delete, can_approve)
+         SELECT ?, r.id, m.id, 1, IF(m.is_view_only = 1, 0, 1), IF(m.is_view_only = 1, 0, 1), IF(m.is_view_only = 1, 0, 1), m.has_approve
+         FROM roles r JOIN modules m ON m.status = 1
+         WHERE r.code = 'admin'",
+        'i',
+        array($org_id)
+    );
 }
 
 function audit_log($action, $entity, $entity_id, $details = null)

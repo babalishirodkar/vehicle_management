@@ -39,8 +39,8 @@ if ($resource_name === 'auth' && $url_part_count === 2) {
 
 auth_require();   // everything below needs a valid token
 
-// Infipre Super Admin: /superadmin/{dashboard|agencies|licenses|subscriptions}
-if ($resource_name === 'superadmin' && $url_part_count >= 2 && in_array($url_parts[1], array('dashboard', 'agencies', 'licenses', 'subscriptions'), true)) {
+// Infipre Super Admin: /superadmin/{dashboard|agencies|licenses|subscriptions|permissions}
+if ($resource_name === 'superadmin' && $url_part_count >= 2 && in_array($url_parts[1], array('dashboard', 'agencies', 'licenses', 'subscriptions', 'permissions'), true)) {
     $sa_module = $url_parts[1];
     $sa_id = route_id($url_parts, 2);
     $sa_action = isset($url_parts[3]) ? $url_parts[3] : '';

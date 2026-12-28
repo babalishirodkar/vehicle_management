@@ -43,6 +43,7 @@ select.select2-hidden-accessible {
   overflow: hidden !important;
   clip: rect(0, 0, 0, 0) !important;
   border: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 
@@ -324,4 +325,111 @@ textarea {
   .auth-panel {
     padding: 24px;
   }
+}
+
+/* Clean Modal Overlay */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 30, 53, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 20px 60px rgba(17, 30, 53, 0.22);
+  width: 100%;
+  max-width: 480px;
+  padding: 22px;
+}
+
+/* Header Brand Logo */
+.brand:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.brand-logo {
+  height: 44px;
+  width: auto;
+  display: block;
+}
+
+.brand-portal {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Customer Contacts: Primary Box + Accordions */
+.contact-primary-box {
+  border: 1px solid #c6ebe1;
+  background: #f5fcf9;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.contact-accordion {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.contact-accordion > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #f8fafc;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ink);
+  user-select: none;
+}
+
+.contact-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.contact-accordion > summary .ct-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.contact-accordion > summary .ct-chevron {
+  display: inline-block;
+  font-size: 11px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.contact-accordion[open] > summary .ct-chevron {
+  transform: rotate(90deg);
+}
+
+.contact-accordion[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.contact-accordion-body {
+  padding: 16px;
 }

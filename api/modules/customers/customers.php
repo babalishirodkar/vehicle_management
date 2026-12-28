@@ -123,8 +123,6 @@ function customers_create()
 
     if (count($contact_list) === 0) {
         $validation_errors['contacts'] = 'At least one contact is required';
-    } elseif ($customer_data['customer_type'] === 'individual' && count($contact_list) > 1) {
-        $validation_errors['contacts'] = 'An individual has one contact';
     }
     if (count($validation_errors) > 0) {
         validation_failed($validation_errors);
