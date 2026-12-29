@@ -67,18 +67,6 @@ include __DIR__ . '/../../includes/topbar.php';
       <label><span class="lbl">Destination Address <span class="req">*</span></span>
         <input type="text" name="destination_address" placeholder="e.g. Panaji Bus Stand" required>
       </label>
-      <label><span class="lbl">Pickup Lat / Lng (optional, for Smart Match)</span>
-        <div class="flex">
-          <input type="text" name="pickup_lat" placeholder="Lat (e.g. 15.7300)">
-          <input type="text" name="pickup_lng" placeholder="Lng (e.g. 73.8600)">
-        </div>
-      </label>
-      <label><span class="lbl">Destination Lat / Lng (optional)</span>
-        <div class="flex">
-          <input type="text" name="destination_lat" placeholder="Lat (e.g. 15.4909)">
-          <input type="text" name="destination_lng" placeholder="Lng (e.g. 73.8278)">
-        </div>
-      </label>
       <label><span class="lbl">Passengers</span>
         <input type="number" name="passenger_count" min="1" value="1">
       </label>
@@ -301,10 +289,6 @@ include __DIR__ . '/../../includes/topbar.php';
       return_datetime: returnIst ? Vaahan.istToUtc(returnIst) : '',
       pickup_address: form.pickup_address.value.trim(),
       destination_address: form.destination_address.value.trim(),
-      pickup_lat: form.pickup_lat.value.trim(),
-      pickup_lng: form.pickup_lng.value.trim(),
-      destination_lat: form.destination_lat.value.trim(),
-      destination_lng: form.destination_lng.value.trim(),
       passenger_count: form.passenger_count.value || 1,
       luggage_details: form.luggage_details.value.trim(),
       estimated_distance_km: form.estimated_distance_km.value,

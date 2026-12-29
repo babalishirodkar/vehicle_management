@@ -1,6 +1,6 @@
 <?php
 // Vehicle Agency API router  ->  /{resource}/{id}/{sub}/{subId}/{action}
-foreach (array('config/config', 'includes/helpers', 'includes/db', 'includes/jwt', 'includes/auth', 'includes/validation', 'includes/maps') as $include_file) {
+foreach (array('config/config', 'includes/helpers', 'includes/db', 'includes/jwt', 'includes/auth', 'includes/validation', 'includes/maps', 'includes/notifications') as $include_file) {
     require_once __DIR__ . '/' . $include_file . '.php';
 }
 send_cors_headers();
@@ -39,18 +39,33 @@ if ($resource_name === 'auth' && $url_part_count === 2) {
 
 auth_require();   // everything below needs a valid token
 
+// In-app notifications & FCM device tokens
+if ($resource_name === 'notifications') {
+    require_once __DIR__ . '/modules/notifications/notifications.php';
+    if ($url_part_count === 1) {
+        notifications_handle($request_method);
+    } elseif ($url_part_count === 2 && in_array($url_parts[1], array('read-all', 'device-token', 'settings'), true)) {
+        notifications_handle($request_method, null, $url_parts[1]);
+    } elseif ($url_part_count === 3 && $url_parts[1] === 'settings') {
+        notifications_handle($request_method, route_id($url_parts, 2), 'settings');
+    } elseif ($url_part_count === 3 && $url_parts[2] === 'read') {
+        notifications_handle($request_method, route_id($url_parts, 1), 'read');
+    }
+    fail(404, 'Not found');
+}
+
 // Infipre Super Admin: /superadmin/{dashboard|agencies|licenses|subscriptions|permissions}
-if ($resource_name === 'superadmin' && $url_part_count >= 2 && in_array($url_parts[1], array('dashboard', 'agencies', 'licenses', 'subscriptions', 'permissions'), true)) {
+if ($resource_name === 'superadmin' && $url_part_count >= 2 && in_array($url_parts[1], array('dashboard', 'agencies', 'licenses', 'subscriptions', 'permissions', 'notifications'), true)) {
     $sa_module = $url_parts[1];
-    $sa_id = route_id($url_parts, 2);
-    $sa_action = isset($url_parts[3]) ? $url_parts[3] : '';
+    $sa_id = ($sa_module === 'notifications' && isset($url_parts[2]) && $url_parts[2] === 'reset') ? null : route_id($url_parts, 2);
+    $sa_action = ($sa_module === 'notifications' && isset($url_parts[2]) && $url_parts[2] === 'reset') ? 'reset' : (isset($url_parts[3]) ? $url_parts[3] : '');
     if ($url_part_count > 4) fail(404, 'Not found');
     require_once __DIR__ . '/modules/superadmin/' . $sa_module . '.php';
     $sa_handler = 'superadmin_' . $sa_module . '_handle';
     if ($sa_module === 'dashboard') {
         if ($sa_id !== null) fail(404, 'Not found');
         $sa_handler($request_method);
-    } elseif ($sa_module === 'agencies') {
+    } elseif ($sa_module === 'agencies' || $sa_module === 'notifications') {
         $sa_handler($request_method, $sa_id, $sa_action);
     } else {
         if ($sa_action !== '') fail(404, 'Not found');

@@ -17,7 +17,7 @@ $extraCss = $extraCss ?? array();
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <link rel="stylesheet" href="<?= $base ?>frontend/assets/css/style.css?v=20261223a">
   <link rel="stylesheet" href="<?= $base ?>frontend/assets/css/web.css?v=20261223a">
-  <link rel="stylesheet" href="<?= $base ?>frontend/assets/css/app-extra.css?v=20261228d">
+  <link rel="stylesheet" href="<?= $base ?>frontend/assets/css/app-extra.css?v=20261229a">
   <?php foreach ($extraCss as $cssPath): ?>
     <link rel="stylesheet" href="<?= $base . htmlspecialchars($cssPath) ?>">
   <?php endforeach; ?>

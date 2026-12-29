@@ -386,6 +386,19 @@ function driver_unavailability_handle($request_method, $driver_id, $block_id = n
             array($new_status, (int)$user['id'], (int)$block_id)
         );
         audit_log($action . '_driver_unavailability', 'driver_unavailability', (int)$block_id, array('driver_id' => (int)$driver_id));
+        $drv = db_fetch_one('SELECT user_id FROM drivers WHERE id = ?', 'i', array((int)$driver_id));
+        if ($drv && !empty($drv['user_id'])) {
+            notify_event(
+                org_id(),
+                (int)$drv['user_id'],
+                'availability.' . $new_status,
+                array('type' => $block['type']),
+                'Leave Request ' . ucfirst($new_status),
+                'Your ' . $block['type'] . ' request was ' . $new_status . '.',
+                'availability',
+                (int)$block_id
+            );
+        }
         ok(db_fetch_one('SELECT * FROM driver_unavailability WHERE id = ?', 'i', array((int)$block_id)));
     }
 

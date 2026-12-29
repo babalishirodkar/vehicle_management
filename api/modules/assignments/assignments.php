@@ -48,7 +48,6 @@ function assignments_format($row)
         'status' => $row['status'],
         'window_start' => $row['window_start'],
         'window_end' => $row['window_end'],
-        'driver_payment_rule_id' => to_whole_number($row['driver_payment_rule_id']),
         'driver_fixed_amount' => to_amount($row['driver_fixed_amount']),
         'assigned_by' => (int)$row['assigned_by'],
         'assigned_at' => $row['assigned_at'],
@@ -101,9 +100,8 @@ function assignments_assign($booking)
     db_execute(
         "INSERT INTO assignments (
             organization_id, booking_id, driver_id, vehicle_id, status, window_start, window_end,
-            driver_payment_rule_id, driver_fixed_amount, payment_rule_snapshot_json,
-            assigned_by, assigned_at
-         ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, NULL, ?, NULL, ?, UTC_TIMESTAMP())",
+            driver_fixed_amount, assigned_by, assigned_at
+         ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, UTC_TIMESTAMP())",
         'iiiissdi',
         array(
             org_id(),
@@ -123,6 +121,22 @@ function assignments_assign($booking)
     db_commit();
 
     $row = db_fetch_one('SELECT * FROM assignments WHERE id = ?', 'i', array($assignment_id));
+    if (!empty($driver['user_id'])) {
+        notify_event(
+            org_id(),
+            (int)$driver['user_id'],
+            'booking.assigned',
+            array(
+                'booking_number' => $booking['booking_number'],
+                'pickup_address' => $booking['pickup_address'],
+                'destination_address' => $booking['destination_address'],
+            ),
+            'New Trip Request: ' . $booking['booking_number'],
+            $booking['pickup_address'] . ' -> ' . $booking['destination_address'],
+            'assignment',
+            $assignment_id
+        );
+    }
     ok(assignments_format($row), null, 201);
 }
 
@@ -178,9 +192,8 @@ function assignments_reassign($booking)
     db_execute(
         "INSERT INTO assignments (
             organization_id, booking_id, driver_id, vehicle_id, status, window_start, window_end,
-            driver_payment_rule_id, driver_fixed_amount, payment_rule_snapshot_json,
-            assigned_by, assigned_at
-         ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, NULL, ?, NULL, ?, UTC_TIMESTAMP())",
+            driver_fixed_amount, assigned_by, assigned_at
+         ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, UTC_TIMESTAMP())",
         'iiiissdi',
         array(
             org_id(),
@@ -200,6 +213,40 @@ function assignments_reassign($booking)
     db_commit();
 
     $row = db_fetch_one('SELECT * FROM assignments WHERE id = ?', 'i', array($new_id));
+    if (!empty($driver['user_id'])) {
+        notify_event(
+            org_id(),
+            (int)$driver['user_id'],
+            'booking.assigned',
+            array(
+                'booking_number' => $booking['booking_number'],
+                'pickup_address' => $booking['pickup_address'],
+                'destination_address' => $booking['destination_address'],
+            ),
+            'New Trip Request: ' . $booking['booking_number'],
+            $booking['pickup_address'] . ' -> ' . $booking['destination_address'],
+            'assignment',
+            $new_id
+        );
+    }
+    if ($current && (int)$current['driver_id'] !== (int)$driver_id) {
+        $prev_drv = db_fetch_one('SELECT user_id FROM drivers WHERE id = ?', 'i', array((int)$current['driver_id']));
+        if ($prev_drv && !empty($prev_drv['user_id'])) {
+            notify_event(
+                org_id(),
+                (int)$prev_drv['user_id'],
+                'assignment.cancelled',
+                array(
+                    'booking_number' => $booking['booking_number'],
+                    'reason' => 'This trip was reassigned to another driver.',
+                ),
+                'Trip Cancelled: ' . $booking['booking_number'],
+                'This trip was reassigned to another driver.',
+                'booking',
+                (int)$booking['id']
+            );
+        }
+    }
     ok(assignments_format($row), null, 201);
 }
 
@@ -237,6 +284,22 @@ function assignments_cancel($booking)
     audit_log('cancel_assignment', 'booking', (int)$booking['id'], array('assignment_id' => (int)$current['id'], 'reason' => $reason));
     db_commit();
 
+    $drv = db_fetch_one('SELECT user_id FROM drivers WHERE id = ?', 'i', array((int)$current['driver_id']));
+    if ($drv && !empty($drv['user_id'])) {
+        notify_event(
+            org_id(),
+            (int)$drv['user_id'],
+            'assignment.cancelled',
+            array(
+                'booking_number' => $booking['booking_number'],
+                'reason' => $reason,
+            ),
+            'Trip Cancelled: ' . $booking['booking_number'],
+            $reason,
+            'booking',
+            (int)$booking['id']
+        );
+    }
     ok(null, 'Assignment cancelled');
 }
 

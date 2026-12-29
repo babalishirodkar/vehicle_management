@@ -52,6 +52,15 @@ function driver_app_handle($request_method, $sub_resource, $record_id = null, $a
             );
             $id = (int)db_last_id();
             audit_log('driver_request_unavailability', 'driver_unavailability', $id, array('driver_id' => (int)$driver['id']));
+            notify_org_admins_event(
+                org_id(),
+                'availability.requested',
+                array('driver_name' => $driver['full_name'], 'reason' => $reason),
+                'Leave Request: ' . $driver['full_name'],
+                $reason,
+                'driver',
+                (int)$driver['id']
+            );
             ok(db_fetch_one('SELECT id, type, start_datetime, end_datetime, reason, status, created_at FROM driver_unavailability WHERE id = ?', 'i', array($id)), null, 201);
         }
         fail(405, 'Method not allowed');
@@ -136,6 +145,17 @@ function driver_app_accept($user, $driver, $assignment_id)
     audit_log('driver_accept_assignment', 'assignment', (int)$assignment_id, array('trip_id' => $trip_id, 'driver_id' => (int)$driver['id']));
     db_commit();
 
+    $bkg = db_fetch_one('SELECT booking_number FROM bookings WHERE id = ?', 'i', array((int)$assignment['booking_id']));
+    $bkg_num = $bkg ? $bkg['booking_number'] : ('#' . $assignment['booking_id']);
+    notify_org_admins_event(
+        org_id(),
+        'assignment.accepted',
+        array('booking_number' => $bkg_num, 'driver_name' => $driver['full_name']),
+        'Trip Accepted: ' . $bkg_num,
+        $driver['full_name'] . ' accepted the trip assignment.',
+        'trip',
+        $trip_id
+    );
     ok(array('assignment_id' => (int)$assignment_id, 'status' => 'Accepted', 'trip_id' => $trip_id));
 }
 
@@ -175,6 +195,17 @@ function driver_app_reject($user, $driver, $assignment_id)
     audit_log('driver_reject_assignment', 'assignment', (int)$assignment_id, array('booking_id' => (int)$assignment['booking_id'], 'reason' => $reason));
     db_commit();
 
+    $bkg = db_fetch_one('SELECT booking_number FROM bookings WHERE id = ?', 'i', array((int)$assignment['booking_id']));
+    $bkg_num = $bkg ? $bkg['booking_number'] : ('#' . $assignment['booking_id']);
+    notify_org_admins_event(
+        org_id(),
+        'assignment.rejected',
+        array('booking_number' => $bkg_num, 'driver_name' => $driver['full_name'], 'reason' => $reason),
+        'Trip Declined: ' . $bkg_num,
+        $driver['full_name'] . ' declined: ' . $reason,
+        'booking',
+        (int)$assignment['booking_id']
+    );
     ok(array('assignment_id' => (int)$assignment_id, 'status' => 'Rejected', 'booking_status' => 'Awaiting Assignment'));
 }
 

@@ -88,6 +88,7 @@ function driver_trips_list($driver)
                 t.started_at, t.completed_at, t.cancelled_at,
                 b.booking_number, b.pickup_datetime, b.return_datetime,
                 b.pickup_address, b.destination_address, b.passenger_count,
+                COALESCE(b.final_quoted_fare, b.estimated_fare, 0) AS trip_amount,
                 c.name AS customer_name,
                 COALESCE(cc_sel.mobile, cc_pri.mobile) AS customer_mobile,
                 v.registration_number, v.make, v.model
@@ -114,6 +115,7 @@ function driver_trips_get($driver, $trip_id)
         'SELECT b.booking_number, b.pickup_datetime, b.return_datetime, b.pickup_address, b.pickup_lat, b.pickup_lng,
                 b.destination_address, b.destination_lat, b.destination_lng, b.passenger_count, b.luggage_details,
                 b.special_requirements, b.customer_instructions, b.emergency_contact, b.estimated_distance_km,
+                COALESCE(b.final_quoted_fare, b.estimated_fare, 0) AS trip_amount,
                 c.id AS customer_id, c.name AS customer_name,
                 COALESCE(cc_sel.mobile, cc_pri.mobile) AS customer_mobile,
                 COALESCE(cc_sel.email, cc_pri.email) AS customer_email
@@ -163,6 +165,7 @@ function driver_trips_reached_pickup($user, $driver, $trip_id)
     audit_log('trip_reached_pickup', 'trip', (int)$trip_id);
     db_commit();
 
+    driver_trips_notify_admin($driver, $trip, 'trip.reached_pickup', array('driver_name' => $driver['full_name']), 'Driver Reached Pickup ({booking_number})', $driver['full_name'] . ' arrived at pickup location.');
     driver_trips_get($driver, $trip_id);
 }
 
@@ -315,6 +318,7 @@ function driver_trips_complete($user, $driver, $trip_id)
     audit_log('trip_complete', 'trip', (int)$trip_id, array('end_odometer' => (int)$end_odo, 'actual_distance_km' => $actual_km));
     db_commit();
 
+    driver_trips_notify_admin($driver, $trip, 'trip.completed', array('driver_name' => $driver['full_name'], 'distance_km' => $actual_km), 'Trip Completed ({booking_number})', $driver['full_name'] . ' completed the trip (' . $actual_km . ' km).');
     driver_trips_get($driver, $trip_id);
 }
 
@@ -348,7 +352,24 @@ function driver_trips_cancel($user, $driver, $trip_id)
     audit_log('trip_cancel', 'trip', (int)$trip_id, array('reason' => $reason));
     db_commit();
 
+    driver_trips_notify_admin($driver, $trip, 'trip.cancelled', array('driver_name' => $driver['full_name'], 'reason' => $reason), 'Trip Cancelled by Driver ({booking_number})', $driver['full_name'] . ': ' . $reason);
     driver_trips_get($driver, $trip_id);
+}
+
+function driver_trips_notify_admin($driver, $trip, $event_key, $vars, $fallback_title, $fallback_body)
+{
+    $bkg = db_fetch_one('SELECT booking_number FROM bookings WHERE id = ?', 'i', array((int)$trip['booking_id']));
+    $bkg_num = $bkg ? $bkg['booking_number'] : ('#' . $trip['booking_id']);
+    $vars['booking_number'] = $bkg_num;
+    notify_org_admins_event(
+        org_id(),
+        $event_key,
+        $vars,
+        $fallback_title,
+        $fallback_body,
+        'trip',
+        (int)$trip['id']
+    );
 }
 
 // Accepts single point OR {"locations": [{lat, lng, accuracy, speed, heading, recorded_at}, ...]}
