@@ -15,6 +15,9 @@ $base_folder = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '
 if ($base_folder !== '' && strpos($request_path, $base_folder . '/') === 0) {
     $request_path = substr($request_path, strlen($base_folder));
 }
+if (isset($_GET['route']) && is_string($_GET['route']) && $_GET['route'] !== '') {
+    $request_path = '/' . ltrim($_GET['route'], '/');
+}
 
 $url_parts = array_values(array_filter(explode('/', $request_path), 'strlen'));
 if (isset($url_parts[0]) && $url_parts[0] === 'index.php') {

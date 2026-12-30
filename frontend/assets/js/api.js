@@ -8,7 +8,13 @@ window.VaahanApi = (function () {
 
   function buildUrl(endpoint) {
     var clean = String(endpoint || '').replace(/^\/+/, '');
-    return getBase() + 'api/index.php/' + clean;
+    var qIdx = clean.indexOf('?');
+    if (qIdx !== -1) {
+      var path = clean.slice(0, qIdx);
+      var qs = clean.slice(qIdx + 1);
+      return getBase() + 'api/index.php?route=' + encodeURIComponent(path) + (qs ? '&' + qs : '');
+    }
+    return getBase() + 'api/index.php?route=' + encodeURIComponent(clean);
   }
 
   function tryRefreshToken() {
