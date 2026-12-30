@@ -142,11 +142,16 @@ function fcm_base64url($data)
 
 function fcm_get_access_token(&$project_id_out = null)
 {
-    $sa_path = __DIR__ . '/../config/firebase-service-account.json';
-    if (!is_file($sa_path)) {
-        return null;
+    $env_json = getenv('FIREBASE_CREDENTIALS_JSON');
+    if (is_string($env_json) && trim($env_json) !== '') {
+        $sa = json_decode($env_json, true);
+    } else {
+        $sa_path = __DIR__ . '/../config/firebase-service-account.json';
+        if (!is_file($sa_path)) {
+            return null;
+        }
+        $sa = json_decode((string)file_get_contents($sa_path), true);
     }
-    $sa = json_decode((string)file_get_contents($sa_path), true);
     if (!is_array($sa) || empty($sa['project_id']) || empty($sa['client_email']) || empty($sa['private_key'])) {
         return null;
     }

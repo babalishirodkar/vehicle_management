@@ -7,7 +7,8 @@ function db_connect()
         return $connection;
     }
     mysqli_report(MYSQLI_REPORT_OFF);
-    $connection = @mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+    $db_port = defined('DB_PORT') ? DB_PORT : 3306;
+    $connection = @mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME, $db_port);
     if (!$connection) {
         error_log('DB connection failed: ' . mysqli_connect_error());
         json_response(500, array('success' => false, 'message' => 'Database connection failed'));
