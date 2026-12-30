@@ -1,37 +1,56 @@
 <?php
-// Single shared connection (procedural mysqli)
+// Single shared connection (procedural PDO MySQL - works on both WAMP and EthioDeploy)
 function db_connect()
 {
     static $connection = null;
     if ($connection !== null) {
         return $connection;
     }
-    mysqli_report(MYSQLI_REPORT_OFF);
     $db_port = defined('DB_PORT') ? DB_PORT : 3306;
-    $connection = @mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME, $db_port);
-    if (!$connection) {
-        error_log('DB connection failed: ' . mysqli_connect_error());
+    $dsn = 'mysql:host=' . DB_HOST . ';port=' . $db_port . ';dbname=' . DB_NAME . ';charset=utf8mb4';
+    try {
+        $connection = new PDO($dsn, DB_USER, DB_PASS, array(
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ));
+    } catch (PDOException $e) {
+        error_log('DB connection failed: ' . $e->getMessage());
         json_response(500, array('success' => false, 'message' => 'Database connection failed'));
     }
-    mysqli_set_charset($connection, 'utf8mb4');
     return $connection;
 }
 
-// Prepare, bind and execute. Returns the statement.
+// Prepare, bind and execute. Returns the PDOStatement.
 function db_run($sql_query, $bind_types = '', $bind_values = array())
 {
     $connection = db_connect();
-    $statement = mysqli_prepare($connection, $sql_query);
-    if (!$statement) {
-        error_log('DB prepare failed: ' . mysqli_error($connection));
+    try {
+        $statement = $connection->prepare($sql_query);
+    } catch (PDOException $e) {
+        error_log('DB prepare failed: ' . $e->getMessage());
         json_response(500, array('success' => false, 'message' => 'Database error'));
     }
-    if ($bind_types !== '') {
-        mysqli_stmt_bind_param($statement, $bind_types, ...$bind_values);
+
+    if ($bind_types !== '' && is_array($bind_values)) {
+        $values = array_values($bind_values);
+        $len = strlen($bind_types);
+        for ($i = 0; $i < $len; $i++) {
+            $val = array_key_exists($i, $values) ? $values[$i] : null;
+            if ($val === null) {
+                $statement->bindValue($i + 1, null, PDO::PARAM_NULL);
+            } elseif ($bind_types[$i] === 'i') {
+                $statement->bindValue($i + 1, (int)$val, PDO::PARAM_INT);
+            } else {
+                $statement->bindValue($i + 1, (string)$val, PDO::PARAM_STR);
+            }
+        }
     }
-    if (!mysqli_stmt_execute($statement)) {
-        error_log('DB execute failed: ' . mysqli_stmt_error($statement));
-        mysqli_stmt_close($statement);
+
+    try {
+        $statement->execute();
+    } catch (PDOException $e) {
+        error_log('DB execute failed: ' . $e->getMessage());
         json_response(500, array('success' => false, 'message' => 'Database error'));
     }
     return $statement;
@@ -41,14 +60,9 @@ function db_run($sql_query, $bind_types = '', $bind_values = array())
 function db_fetch_all($sql_query, $bind_types = '', $bind_values = array())
 {
     $statement = db_run($sql_query, $bind_types, $bind_values);
-    $result = mysqli_stmt_get_result($statement);
-    $rows = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $rows[] = $row;
-    }
-    mysqli_free_result($result);
-    mysqli_stmt_close($statement);
-    return $rows;
+    $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+    $statement->closeCursor();
+    return $rows ? $rows : array();
 }
 
 // SELECT one row -> associative array or null
@@ -62,23 +76,37 @@ function db_fetch_one($sql_query, $bind_types = '', $bind_values = array())
 function db_execute($sql_query, $bind_types = '', $bind_values = array())
 {
     $statement = db_run($sql_query, $bind_types, $bind_values);
-    $affected = mysqli_stmt_affected_rows($statement);
-    mysqli_stmt_close($statement);
+    $affected = $statement->rowCount();
+    $statement->closeCursor();
     return $affected;
 }
 
 function db_last_id()
 {
-    return mysqli_insert_id(db_connect());
+    return (int)db_connect()->lastInsertId();
 }
 
 // Transactions (if the script exits on an error, MySQL rolls back automatically)
 function db_begin()
 {
-    mysqli_begin_transaction(db_connect());
+    $conn = db_connect();
+    if (!$conn->inTransaction()) {
+        $conn->beginTransaction();
+    }
 }
 
 function db_commit()
 {
-    mysqli_commit(db_connect());
+    $conn = db_connect();
+    if ($conn->inTransaction()) {
+        $conn->commit();
+    }
+}
+
+function db_rollback()
+{
+    $conn = db_connect();
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
 }
